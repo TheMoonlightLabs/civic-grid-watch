@@ -133,19 +133,27 @@ def verify_grid_weather_snapshot(
         metrics["direct_radiation_wm2"] = current["direct_radiation"]
 
     if generation_record is not None:
-        mix = generation_record.get("generationmix", [])
-        if not isinstance(mix, list) or not mix:
-            errors.append("Invalid or empty generationmix list")
+        if not isinstance(generation_record, dict):
+            errors.append("generation_record must be a dict")
             failed += 1
         else:
-            total_perc = sum(float(item.get("perc", 0.0)) for item in mix)
-            metrics["generation_mix_total_perc"] = round(total_perc, 2)
-            if not (95.0 <= total_perc <= 105.0):
-                warnings.append(f"Generation mix sum {total_perc:.2f}% outside [95, 105]")
-            wind_item = next((m for m in mix if m.get("fuel") == "wind"), None)
-            if wind_item is not None:
-                metrics["wind_generation_perc"] = wind_item.get("perc")
-            passed += 1
+            mix = generation_record.get("generationmix", [])
+            if not isinstance(mix, list) or not mix:
+                errors.append("Invalid or empty generationmix list")
+                failed += 1
+            else:
+                total_perc = sum(
+                    float(item.get("perc", 0.0))
+                    for item in mix
+                    if isinstance(item, dict) and isinstance(item.get("perc"), (int, float))
+                )
+                metrics["generation_mix_total_perc"] = round(total_perc, 2)
+                if not (95.0 <= total_perc <= 105.0):
+                    warnings.append(f"Generation mix sum {total_perc:.2f}% outside [95, 105]")
+                wind_item = next((m for m in mix if isinstance(m, dict) and m.get("fuel") == "wind"), None)
+                if wind_item is not None:
+                    metrics["wind_generation_perc"] = wind_item.get("perc")
+                passed += 1
 
     return VerificationReport(
         ok=(failed == 0 and len(errors) == 0),
