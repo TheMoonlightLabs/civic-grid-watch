@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CivicGridWatchSnapshot",
+  "type": "object",
+  "required": ["ok", "coordinates", "carbon_intensity", "generation_mix", "weather"],
+  "properties": {
+    "ok": { "type": "boolean" },
+    "coordinates": {
+      "type": "object",
+      "required": ["lat", "lon"],
+      "properties": {
+        "lat": { "type": "number", "minimum": -90, "maximum": 90 },
+        "lon": { "type": "number", "minimum": -180, "maximum": 180 }
+      }
+    },
+    "carbon_intensity": {
+      "type": "object",
+      "required": ["from", "to", "intensity"],
+      "properties": {
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "intensity": {
+          "type": "object",
+          "required": ["forecast", "index"],
+          "properties": {
+            "forecast": { "type": "number", "minimum": 0, "maximum": 1500 },
+            "actual": { "type": ["number", "null"], "minimum": 0, "maximum": 1500 },
+            "index": { "type": "string", "enum": ["very low", "low", "moderate", "high", "very high"] }
+          }
+        }
+      }
+    },
+    "generation_mix": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["fuel", "perc"],
+        "properties": {
+          "fuel": { "type": "string" },
+          "perc": { "type": "number", "minimum": 0, "maximum": 100 }
+        }
+      }
+    },
+    "weather": {
+      "type": "object",
+      "required": ["temperature_2m", "wind_speed_10m", "direct_radiation"],
+      "properties": {
+        "temperature_2m": { "type": "number", "minimum": -90, "maximum": 65 },
+        "wind_speed_10m": { "type": "number", "minimum": 0, "maximum": 250 },
+        "direct_radiation": { "type": "number", "minimum": 0, "maximum": 1500 }
+      }
+    }
+  }
+}
