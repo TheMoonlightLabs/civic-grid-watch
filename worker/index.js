@@ -20,8 +20,8 @@ function jsonResponse(data, status = 200) {
 }
 
 function validateLatLon(latParam, lonParam) {
-  const lat = latParam === null ? 51.5074 : Number(latParam);
-  const lon = lonParam === null ? -0.1278 : Number(lonParam);
+  const lat = (latParam === null || latParam.trim() === "") ? 51.5074 : Number(latParam);
+  const lon = (lonParam === null || lonParam.trim() === "") ? -0.1278 : Number(lonParam);
   if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
     return { error: "Invalid latitude: must be between -90 and 90" };
   }
@@ -60,11 +60,13 @@ export default {
       }
 
       try {
+        const signal = AbortSignal.timeout(8000);
         const [intensityRes, genRes, weatherRes] = await Promise.all([
-          fetch("https://api.carbonintensity.org.uk/intensity"),
-          fetch("https://api.carbonintensity.org.uk/generation"),
+          fetch("https://api.carbonintensity.org.uk/intensity", { signal }),
+          fetch("https://api.carbonintensity.org.uk/generation", { signal }),
           fetch(
-            `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,wind_speed_10m,direct_radiation`
+            `https://api.open-meteo.com/v1/forecast?latitude=${coords.lat}&longitude=${coords.lon}&current=temperature_2m,wind_speed_10m,direct_radiation`,
+            { signal }
           ),
         ]);
 
