@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Civic Grid Watch — Live Climate & Energy Verifier</title>
+  <style>
+    :root { --bg: #0b1120; --card: #111827; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --ok: #22c55e; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 2rem; line-height: 1.5; }
+    .container { max-width: 900px; margin: 0 auto; }
+    h1 { margin-bottom: 0.25rem; }
+    .subtitle { color: var(--muted); margin-bottom: 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .card { background: var(--card); border: 1px solid #1e293b; border-radius: 10px; padding: 1.25rem; }
+    .label { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .value { font-size: 1.75rem; font-weight: 700; margin-top: 0.25rem; color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid #1e293b; }
+    .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; background: #052e16; color: var(--ok); border: 1px solid #166534; }
+    footer { margin-top: 2rem; font-size: 0.85rem; color: var(--muted); }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Civic Grid Watch</h1>
+    <p class="subtitle">Cross-verified UK National Grid Carbon Intensity &amp; Open-Meteo Renewable Weather</p>
+    <div id="status" class="badge">Loading live snapshot...</div>
+    <div class="grid" style="margin-top: 1rem;">
+      <div class="card">
+        <div class="label">Carbon Intensity (Actual)</div>
+        <div class="value" id="carbon-actual">—</div>
+        <div class="label" id="carbon-index" style="margin-top:0.25rem;"></div>
+      </div>
+      <div class="card">
+        <div class="label">Wind Speed (10m)</div>
+        <div class="value" id="wind-speed">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Temperature (2m)</div>
+        <div class="value" id="temp">—</div>
+      </div>
+      <div class="card">
+        <div class="label">Direct Solar Radiation</div>
+        <div class="value" id="solar">—</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="label">UK Generation Mix (%)</div>
+      <table>
+        <thead><tr><th>Fuel</th><th>Share (%)</th></tr></thead>
+        <tbody id="mix-body"><tr><td colspan="2">Loading...</td></tr></tbody>
+      </table>
+    </div>
+    <footer>
+      API: <a href="https://an-lin-civic-grid-watch.moonlightlabs.workers.dev/api/snapshot" target="_blank">Cloudflare Worker</a> ·
+      Source: <a href="https://github.com/TheMoonlightLabs/civic-grid-watch" target="_blank">TheMoonlightLabs/civic-grid-watch</a>
+    </footer>
+  </div>
+  <script>
+    const API_URL = "https://an-lin-civic-grid-watch.moonlightlabs.workers.dev/api/snapshot";
+    fetch(API_URL)
+      .then(r => r.json())
+      .then(data => {
+        if (!data.ok) throw new Error(data.error || "API error");
+        document.getElementById("status").textContent = "Verified Live Snapshot";
+        const ci = data.carbon_intensity?.intensity || {};
+        document.getElementById("carbon-actual").textContent = (ci.actual ?? ci.forecast ?? "—") + " gCO₂/kWh";
+        document.getElementById("carbon-index").textContent = "Index: " + (ci.index ?? "—");
+        const w = data.weather || {};
+        document.getElementById("wind-speed").textContent = (w.wind_speed_10m ?? "—") + " km/h";
+        document.getElementById("temp").textContent = (w.temperature_2m ?? "—") + " °C";
+        document.getElementById("solar").textContent = (w.direct_radiation ?? "—") + " W/m²";
+        const mix = (data.generation_mix || []).slice().sort((a, b) => b.perc - a.perc);
+        document.getElementById("mix-body").innerHTML = mix.map(m => `<tr><td>${m.fuel}</td><td>${m.perc}%</td></tr>`).join("");
+      })
+      .catch(err => {
+        document.getElementById("status").textContent = "Error: " + err.message;
+      });
+  </script>
+</body>
+</html>
