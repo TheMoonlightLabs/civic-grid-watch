@@ -1,7 +1,7 @@
 /**
  * civic-grid-watch Cloudflare Worker
  * - Free public tier: GET /health, GET /, GET /api/snapshot
- * - Metered pro tier (x402 HTTP-402 v2 / API key + Stripe metering):
+ * - Metered pro tier (x402 HTTP-402 v2 / API key):
  *   GET /.well-known/x402, POST /api/v1/bulk-audit
  */
 
@@ -88,7 +88,6 @@ function buildBulkAuditChallenge(origin, env = {}) {
 }
 
 async function verifyBulkPayment(request, env, origin, fetchImpl = fetch) {
-  // Rail 1: Owner-provisioned Pro API Key (optional Stripe meter event)
   const auth = request.headers.get("Authorization") || "";
   if (auth.startsWith("Bearer ")) {
     const token = auth.slice(7).trim();
@@ -98,17 +97,11 @@ async function verifyBulkPayment(request, env, origin, fetchImpl = fetch) {
     return { ok: false, status: 401, error: "Invalid Pro API key" };
   }
 
-  // Rail 2: x402 HTTP-402 v2 micropayment
   const challenge = buildBulkAuditChallenge(origin, env);
   const sigHeader =
     request.headers.get("PAYMENT-SIGNATURE") || request.headers.get("X-PAYMENT");
   if (!sigHeader) {
-    return {
-      ok: false,
-      status: 402,
-      error: "Payment Required",
-      challenge,
-    };
+    return { ok: false, status: 402, error: "Payment Required", challenge };
   }
 
   let paymentPayload;
@@ -177,7 +170,6 @@ export default {
 
     const url = new URL(request.url);
 
-    // Free public health check
     if (request.method === "GET" && url.pathname === "/health") {
       return jsonResponse({
         ok: true,
@@ -186,7 +178,6 @@ export default {
       });
     }
 
-    // Machine-readable x402 discovery manifest
     if (request.method === "GET" && url.pathname === "/.well-known/x402") {
       const challenge = buildBulkAuditChallenge(url.origin, env);
       return jsonResponse({
@@ -205,7 +196,6 @@ export default {
       });
     }
 
-    // Free public single-site snapshot
     if (request.method === "GET" && (url.pathname === "/api/snapshot" || url.pathname === "/")) {
       const coords = validateLatLon(
         url.searchParams.get("lat"),
@@ -256,7 +246,6 @@ export default {
       }
     }
 
-    // Metered pro tier: POST /api/v1/bulk-audit
     if (request.method === "POST" && url.pathname === "/api/v1/bulk-audit") {
       const payment = await verifyBulkPayment(request, env, url.origin, fetchImpl);
       if (!payment.ok) {
