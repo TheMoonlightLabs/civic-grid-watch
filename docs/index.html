@@ -71,8 +71,28 @@
         document.getElementById("wind-speed").textContent = (w.wind_speed_10m ?? "—") + " km/h";
         document.getElementById("temp").textContent = (w.temperature_2m ?? "—") + " °C";
         document.getElementById("solar").textContent = (w.direct_radiation ?? "—") + " W/m²";
-        const mix = (data.generation_mix || []).slice().sort((a, b) => b.perc - a.perc);
-        document.getElementById("mix-body").innerHTML = mix.map(m => `<tr><td>${m.fuel}</td><td>${m.perc}%</td></tr>`).join("");
+        const mix = (data.generation_mix || []).slice().sort((a, b) => (Number(b.perc) || 0) - (Number(a.perc) || 0));
+        const tbody = document.getElementById("mix-body");
+        tbody.textContent = "";
+        if (mix.length === 0) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 2;
+          td.textContent = "No generation mix data available";
+          tr.appendChild(td);
+          tbody.appendChild(tr);
+        } else {
+          for (const m of mix) {
+            const tr = document.createElement("tr");
+            const tdFuel = document.createElement("td");
+            tdFuel.textContent = String(m.fuel ?? "unknown");
+            const tdPerc = document.createElement("td");
+            tdPerc.textContent = `${m.perc ?? "—"}%`;
+            tr.appendChild(tdFuel);
+            tr.appendChild(tdPerc);
+            tbody.appendChild(tr);
+          }
+        }
       })
       .catch(err => {
         document.getElementById("status").textContent = "Error: " + err.message;
