@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
 import urllib.error
 from typing import Any, Dict
@@ -53,3 +54,44 @@ def fetch_open_meteo(
         "&current=temperature_2m,wind_speed_10m,direct_radiation"
     )
     return _get_json(url, timeout=timeout)
+
+
+def fetch_world_bank_indicator(
+    country_code: str = "GBR",
+    indicator: str = "EG.FEC.RNEW.ZS",
+    per_page: int = 10,
+    timeout: int = DEFAULT_TIMEOUT_S,
+) -> Dict[str, Any]:
+    """Fetch World Bank Open Data indicator and return the most recent non-null observation."""
+    if (
+        not country_code
+        or not country_code.isascii()
+        or not country_code.isalpha()
+        or len(country_code) not in (2, 3)
+    ):
+        raise ValueError(f"Invalid ISO country code: {country_code}")
+    if not re.fullmatch(r"[A-Za-z0-9._-]+", indicator):
+        raise ValueError(f"Invalid World Bank indicator: {indicator}")
+    if not isinstance(per_page, int) or isinstance(per_page, bool) or not (1 <= per_page <= 1000):
+        raise ValueError(f"Invalid per_page: {per_page}")
+    url = (
+        f"https://api.worldbank.org/v2/country/{country_code.upper()}"
+        f"/indicator/{indicator}?format=json&per_page={per_page}"
+    )
+    payload = _get_json(url, timeout=timeout)
+    if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+        raise ValueError("Unexpected World Bank API response format")
+    for row in payload[1]:
+        if isinstance(row, dict) and row.get("value") is not None:
+            return {
+                "country": row.get("countryiso3code"),
+                "indicator": indicator,
+                "year": row.get("date"),
+                "value": row.get("value"),
+            }
+    return {
+        "country": country_code.upper(),
+        "indicator": indicator,
+        "year": None,
+        "value": None,
+    }
